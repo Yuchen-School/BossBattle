@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<!-- Poochenyprojects -->
+
+<html>
+
+<head>
+    <title>idk yet</title>
+
+    <style>
+    
+    html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden; 
+    height: 100%;     
+    }   
+    .PlayableArea {
+        background-color: aliceblue;
+        position:relative;
+        align-self: center;
+        display: flex;
+        margin: auto;   
+    }
+    .Screen {
+        position:relative;
+        align-self: center;
+        display: flex;
+        margin: auto;   
+    }
+    .Stats {
+        background-color: rgb(200,200,200);
+        position: absolute;
+        text-align: center;
+    }
+    .Player {
+        background-color: rgb(144, 238, 144);
+        position: absolute;
+        border-radius: 50%;
+    }
+    .DamagePart {
+        background-color: red;
+        position: absolute;
+        border-radius: 50%;
+    }
+    .rainbow-cycle {
+    background-color: hsl(0, 100%, 75%);
+    opacity: 0.9;
+    animation: fade-rainbow 1.5s linear infinite;
+    transition: opacity 0.5s ease-out, visibility 0.5s ease-out;
+    }
+
+    @keyframes fade-rainbow {
+    0%, 100% { background-color: hsl(0, 100%, 75%); }
+    16.6%    { background-color: hsl(60, 100%, 75%); }
+    33.3%    { background-color: hsl(120, 100%, 75%); }
+    50%      { background-color: hsl(180, 100%, 75%); }
+    66.6%    { background-color: hsl(240, 100%, 75%); }
+    83.3%    { background-color: hsl(300, 100%, 75%); }
+    }
+
+    .fade-out {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    }
+
+    .RewardPart {
+        background-color: yellow;
+        border-radius: 50%;
+        position:relative;
+    }
+    </style>
+</head>
+
+<body>
+
+<div id="Stats"></div>
+<div id="Player"></div>
+<div id="PlayableArea"></div>
+<div id="PositionChecker"></div>
+<div id="ScreenChecker"></div>
+<div id="DamagePart"></div>
+
+<script>
+
+//Multiple use functions that I use multiple times for convenience\\
+
+function comparePercentages(pct1, pct2) {
+    return parseFloat(pct1) < parseFloat(pct2);
+}
+
+const Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+//Initiate the things needed\\
+
+const ScreenChecker = document.getElementById("ScreenChecker")
+ScreenChecker.className = "Screen"
+ScreenChecker.style.height = "100%"
+ScreenChecker.style.width = "100%"
+
+const PlayableArea = document.getElementById("PlayableArea")
+PlayableArea.className = "PlayableArea"
+PlayableArea.style.height = "100%"
+PlayableArea.style.width = "80%"
+
+const Player = document.getElementById("Player")
+Player.style.backgroundColor = "rgb(144, 238, 144)"
+PlayableArea.append(Player)
+Player.className = "Player"
+Player.style.top = "0%"
+Player.style.left = "0%"
+
+const StatBar = document.getElementById("Stats")
+StatBar.className = "Stats"
+PlayableArea.append(StatBar)
+StatBar.style.left = "5%"
+StatBar.style.top = "5%"
+StatBar.style.height = "5%"
+StatBar.style.width = "20%"
+StatBar.textContent = "PlayerHealth: 5"
+
+//Variable setup\\
+
+let CurrentTop = 80
+let CurrentLeft = 25
+Player.style.height = "7.5%"
+Player.style.width = "7.5%"
+
+let BOSSTop = 10
+let BOSSLeft = 75
+
+Player.style.top = CurrentTop + "%"
+Player.style.left = CurrentLeft + "%"
+
+let WKey = false
+let SKey = false
+let AKey = false
+let DKey = false
+
+const SetMovementSpeed = 0.5
+let PlayerHealth = 5
+let MovementSpeed = SetMovementSpeed
+
+//Function for keeping things scaled properly\\
+
+async function KeepEverythingToScale() {
+    let TopSize = ScreenChecker.offsetHeight
+    let LeftSize = ScreenChecker.offsetLeft
+
+    let LastTop = 0
+    let LastLeft = 0
+    while (true) {
+        await Wait(10)
+        TopSize = ScreenChecker.offsetHeight
+        LeftSize = ScreenChecker.offsetWidth
+
+        if (LastTop != TopSize || LastLeft != LeftSize) {
+            
+            if (TopSize > LeftSize) {
+                PlayableArea.style.height = (LeftSize/TopSize)*100 + "%"
+                PlayableArea.style.width = ScreenChecker.style.width + "%"
+            } else if (TopSize < LeftSize) {
+                PlayableArea.style.width = (TopSize/LeftSize)*100 + "%"
+                PlayableArea.style.height = ScreenChecker.style.height + "%"
+            }
+
+
+        }
+
+        LastTop = TopSize
+        LastLeft = LeftSize
+    }
+}
+
+const insetFactor = (1 - Math.SQRT1_2) / 2.8
+
+function CollisionCheck(object1, object2) {
+    const rect1 = object1.getBoundingClientRect();
+    const rect2 = object2.getBoundingClientRect();
+
+    const padX1 = rect1.width * insetFactor;
+    const padY1 = rect1.height * insetFactor;
+
+    const padX2 = rect2.width * insetFactor;
+    const padY2 = rect2.height * insetFactor;
+
+    return !(
+        (rect1.top + padY1) > (rect2.bottom - padY2) ||
+        (rect1.right - padX1) < (rect2.left + padX2) ||
+        (rect1.bottom - padY1) < (rect2.top + padY2) ||
+        (rect1.left + padX1) > (rect2.right - padX2)
+    );
+    }
+
+async function PlayerCollisionCheck(object1) {
+    while (object1.isConnected == true) {
+        await Wait(17)
+        let connect = CollisionCheck(object1, Player)
+        if (connect == true && Player.style.backgroundColor == "rgb(144, 238, 144)") {
+            PlayerHealth -= 1
+            Player.style.backgroundColor = "rgb(200,200,100)"
+            StatBar.textContent = "Player Health: " + PlayerHealth
+            await Wait(2500)
+            Player.style.backgroundColor = "rgb(144, 238, 144)"
+        }
+    }
+}
+
+const BOSS = document.getElementById("DamagePart")
+PlayableArea.append(BOSS)
+
+BOSS.className = "DamagePart"
+BOSS.style.width = "20%"
+BOSS.style.height = "20%"
+BOSS.style.top = "10%"
+BOSS.style.left = "75%"
+BOSS.style.zIndex = 1
+
+PlayerCollisionCheck(BOSS)
+
+KeepEverythingToScale()
+
+//////////////////////////////////////////
+        //MAIN BOSS ATTACKS\\
+//////////////////////////////////////////
+
+async function ShootShot(Speed, Size) {
+    Speed = Speed/100
+    const shot = document.createElement('shot')
+    PlayableArea.append(shot)
+
+    shot.classList.add("DamagePart", "rainbow-cycle")
+    PlayerCollisionCheck(shot)
+
+    shot.style.top = BOSSTop + 5 + Size/2 + "%"
+    shot.style.left = BOSSLeft + 5 + Size/2 + "%"
+    shot.style.height = Size + "%"
+    shot.style.width = Size + "%"
+
+    let ShotTop = BOSSTop + 5 + Size/2
+    let ShotLeft = BOSSLeft + 5 + Size/2
+
+    let XDifference = BOSSLeft + 5 + Size/2 - CurrentLeft - 7.5/4
+    let YDifference = BOSSTop + 5 + Size/2 - CurrentTop - 7.5/4
+    let MovementMultiplier = (Speed)/(Math.sqrt(XDifference**2+YDifference**2))
+
+    XDifference = XDifference*MovementMultiplier
+    YDifference = YDifference*MovementMultiplier
+
+    while (shot.isConnected == true) {
+        ShotLeft = ShotLeft - XDifference
+        ShotTop = ShotTop - YDifference
+
+        shot.style.left = ShotLeft + "%" 
+        shot.style.top = ShotTop + "%" 
+
+        await Wait(10)
+
+        if (ShotLeft > 100 || ShotLeft < 0 || ShotTop > 100 || ShotTop < 0) {
+            shot.classList.add("fade-out")
+            await Wait(500)
+            shot.remove()
+        }
+    }
+}
+
+async function testattack() {
+    while (true) {
+        ShootShot(35, 4)
+
+        await Wait(1000)
+    }
+}
+
+testattack()
+
+//Main movement control system\\
+    //Forwards and Backwards (W and S) control the hypotenuse balancing\\
+
+async function MoveDirection(Direction, Amount, type) {
+    if (Direction == "W") {
+        WKey = type
+
+        while (WKey == true) {
+
+            //Check if the player is moving by pythagoras\\
+            if (WKey && (AKey || DKey)) {MovementSpeed = SetMovementSpeed/Math.sqrt(2)} else {MovementSpeed = SetMovementSpeed}
+
+            await Wait(10)
+            if (CurrentTop < 0) {break}
+            CurrentTop -= Number(MovementSpeed)
+            Player.style.top = CurrentTop + "%"
+        }
+        MovementSpeed = SetMovementSpeed
+
+    } if (Direction == "S") {
+        SKey = type
+
+        while (SKey == true) {
+            //Check if the player is moving by pythagoras\\
+            if (SKey && (AKey || DKey)) {MovementSpeed = SetMovementSpeed/Math.sqrt(2)} else {MovementSpeed = SetMovementSpeed}
+
+            await Wait(10)
+            if (comparePercentages(Player.style.top, "92%") == false) {break}
+            CurrentTop += Number(MovementSpeed)
+            Player.style.top = CurrentTop + "%"
+        }
+        MovementSpeed = SetMovementSpeed            
+
+    } if (Direction == "A") {
+        AKey = type
+
+        while (AKey == true) {
+            await Wait(10)
+            if (CurrentLeft < 0) {break}
+            CurrentLeft -= Number(MovementSpeed)
+            Player.style.left = CurrentLeft + "%"
+        }
+    } if (Direction == "D") {
+        DKey = type
+
+        while (DKey == true) {
+            await Wait(10)
+            if (comparePercentages(Player.style.left, "92%") == false) {break}
+            CurrentLeft += Number(MovementSpeed)
+            Player.style.left = CurrentLeft + "%"
+        }
+    }
+}
+
+    //Movement Control: Key down\\
+document.addEventListener("keydown", (event) => {
+
+    if (event.key == "w" || event.key == "W" || event.key == "ArrowUp") {
+        if (WKey == true) {return}
+        MoveDirection("W", MovementSpeed, true)
+    } else if (event.key == "s" || event.key == "S" || event.key == "ArrowDown") {
+        if (SKey == true) {return}
+        MoveDirection("S", MovementSpeed, true)
+    } else if (event.key == "a" || event.key == "A" || event.key == "ArrowLeft") {
+        if (AKey == true) {return}
+        MoveDirection("A", MovementSpeed, true)
+    } else if (event.key == "d" || event.key == "D" || event.key == "ArrowRight") {
+        if (DKey == true) {return}
+        MoveDirection("D", MovementSpeed, true)
+    }
+}
+)
+    //Movement Control: Key up\\
+document.addEventListener("keyup", (event) => { 
+
+        if (event.key == "w" || event.key == "W" || event.key == "ArrowUp") {
+            MoveDirection("W", MovementSpeed, false)
+        } else if (event.key == "s" || event.key == "S" || event.key == "ArrowDown") {
+            MoveDirection("S", MovementSpeed, false)
+        } else if (event.key == "a" || event.key == "A" || event.key == "ArrowLeft") {
+            MoveDirection("A", MovementSpeed, false)
+        } else if (event.key == "d" || event.key == "D" || event.key == "ArrowRight") {
+            MoveDirection("D", MovementSpeed, false)
+        }
+}
+)
+</script>
+
+</body>
+</html>
